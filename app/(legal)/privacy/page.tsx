@@ -23,6 +23,7 @@ export default function PrivacyPage() {
         <li><strong>People you invite:</strong> when you add someone by email who doesn&apos;t have an account, we store the name and email you give us and send them one invitation.</li>
         <li><strong>Payment details you choose to add:</strong> Venmo, PayPal.me, Cash App or UPI handles. We only use them to build payment links; BillSplit never moves money.</li>
         <li><strong>Notification settings and devices:</strong> which notifications you want and, if you turn on push notifications, a technical address for each device you enable plus its browser name (so you can tell devices apart).</li>
+        <li><strong>Apple Pay purchases on trips (optional):</strong> if you connect your iPhone and turn on trip mode in a group, your iPhone sends us the amount, merchant and card name of each Apple Pay purchase. We keep a purchase only while trip mode is on, so you can split it, and delete it once you split or dismiss it, or after 14 days. Purchases made while trip mode is off are discarded when they arrive. Only you see them. We store a scrambled (hashed) copy of your connection token, never the token itself.</li>
         <li><strong>Security data:</strong> your IP address and email, used to limit repeated sign-in and sign-up attempts. These throttling records are deleted about a day after they expire. Our hosting provider also keeps standard server logs.</li>
       </ul>
 
@@ -60,14 +61,14 @@ export default function PrivacyPage() {
       <h2>How long we keep it</h2>
       <p>
         We keep your data while your account exists. When you delete your account, we remove your name, email, password, payment handles,
-        push devices, friendships and group memberships. Expenses you shared with others stay in their history, shown as &ldquo;Deleted user&rdquo;, so their
+        push devices, Apple Pay connection and purchases, friendships and group memberships. Expenses you shared with others stay in their history, shown as &ldquo;Deleted user&rdquo;, so their
         balances still add up. Used or expired emailed links (like password resets) are deleted after 30 days. Database
         backups made for safe updates are kept for a limited time and then deleted.
       </p>
 
       <h2>Your choices and rights</h2>
       <ul>
-        <li><strong>Get a copy:</strong> Account → Your data → Download my data gives you a file with your profile, settings, groups, friends, the expenses, payments and recurring expenses you&apos;re part of, and your push devices.</li>
+        <li><strong>Get a copy:</strong> Account → Your data → Download my data gives you a file with your profile, settings, groups, friends, the expenses, payments and recurring expenses you&apos;re part of, your push devices, and any Apple Pay purchases waiting to be split.</li>
         <li><strong>Correct it:</strong> change your name, email preferences and payment details in Account.</li>
         <li><strong>Delete it:</strong> Account → Delete account (settle up first).</li>
         <li><strong>Stop emails:</strong> every notification email has an unsubscribe link, and Account has a switch for each kind.</li>

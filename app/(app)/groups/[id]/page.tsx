@@ -2,6 +2,7 @@ import { ChartColumn, ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { AppLink } from "@/components/ui/app-link";
 import { cache } from "react";
+import { TripMode } from "@/components/charges/trip-mode";
 import { ArchivedBanner } from "@/components/groups/archive-controls";
 import { listNames, memberCount } from "@/components/groups/format";
 import { GroupAvatar } from "@/components/groups/group-avatar";
@@ -15,6 +16,7 @@ import { PageHeader, Section } from "@/components/ui/page";
 import { requireUser } from "@/lib/auth/session";
 import { formatMoney } from "@/lib/domain/money";
 import { displayName, personName } from "@/lib/utils/person";
+import { getTripModeForGroup } from "@/lib/server/charges";
 import { getGroup } from "@/lib/server/groups";
 import { orNotFound } from "@/lib/server/page";
 import { listRecurring } from "@/lib/server/recurring";
@@ -38,7 +40,11 @@ export default async function GroupPage({ params }: Props) {
   const { id } = await params;
   // The session lookup is cached per request, so both queries run in parallel; a non-member gets a 404 from either.
   const viewer = await requireUser();
-  const [{ user, group }, recurring] = await Promise.all([loadGroup(id), orNotFound(listRecurring(viewer.id, { groupId: id }))]);
+  const [{ user, group }, recurring, trip] = await Promise.all([
+    loadGroup(id),
+    orNotFound(listRecurring(viewer.id, { groupId: id })),
+    getTripModeForGroup(viewer.id, id),
+  ]);
   const meId = user.id;
   const solo = group.members.length < 2;
 
@@ -147,6 +153,18 @@ export default async function GroupPage({ params }: Props) {
               currency={group.currency}
               paymentNote={group.name}
               readOnly={group.archived}
+            />
+          </Section>
+        )}
+        {/* Each person's own setting: their Apple Pay purchases are offered for this group. */}
+        {group.archived ? null : (
+          <Section title="Trip mode">
+            <TripMode
+              groupId={group.id}
+              groupName={group.name}
+              until={trip.until?.toISOString() ?? null}
+              elsewhere={trip.elsewhere}
+              connected={trip.connected}
             />
           </Section>
         )}

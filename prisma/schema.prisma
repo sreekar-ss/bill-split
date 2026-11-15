@@ -35,6 +35,11 @@ model User {
   notifyReminders Boolean  @default(true)
   weeklyDigest    Boolean  @default(false)
   lastDigestAt    DateTime?
+  /// Apple Pay capture: SHA-256 of the personal token the iPhone shortcut sends. Shown once, never stored in clear.
+  chargeTokenHash      String?   @unique
+  chargeTokenCreatedAt DateTime?
+  /// The owner's sessionVersion when the token was made: logout-everywhere / password changes cut it off.
+  chargeTokenVersion   Int?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -54,6 +59,7 @@ model User {
   friends           Friendship[]  @relation("UserFriends")
   friendOf          Friendship[]  @relation("FriendOf")
   comments          Comment[]
+  charges           Charge[]
 
   @@index([email])
   @@index([status])
@@ -82,6 +88,7 @@ model Group {
   expenses  Expense[]
   settlements Settlement[]
   recurringExpenses RecurringExpense[]
+  charges   Charge[]
 
   @@index([createdById])
 }
@@ -93,6 +100,8 @@ model GroupMember {
   userId    String
   role      String   @default("member") // admin, member
   joinedAt  DateTime @default(now())
+  /// Trip mode (this person only): their Apple Pay purchases are offered for this group until then.
+  tripModeUntil DateTime?
 
   // Relations
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
@@ -326,4 +335,27 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// An Apple Pay purchase reported by the person's iPhone shortcut while trip mode was on, waiting
+// for them to split it or dismiss it. Deleted on either, and after 14 days at the latest.
+model Charge {
+  id          String   @id @default(cuid())
+  userId      String
+  groupId     String
+  /// Null when the reported amount couldn't be read (amountText still shows what was sent).
+  amountCents Int?
+  /// The currency the payment reported, when it said; null means it's taken to be the group's.
+  currency    String?
+  amountText  String
+  merchant    String
+  card        String?
+  createdAt   DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([groupId])
+  @@index([createdAt])
 }

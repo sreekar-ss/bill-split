@@ -5,6 +5,7 @@ import { computeShares, type SplitMethod } from "@/lib/domain/splits";
 import { expenseSchema, type ExpenseInput } from "@/lib/validation";
 import { db } from "./db";
 import { AppError, notFound } from "./errors";
+import { resolveCharge } from "./charges";
 import { areFriends } from "./friends";
 import { throwIfArchived } from "./groups";
 import { parse } from "./parse";
@@ -87,12 +88,18 @@ export async function saveExpense(userId: string, input: ExpenseInput | unknown,
   // Idempotent re-send (offline queue, double tap): the same clientId returns the expense already saved.
   if (data.clientId) {
     const existing = await findByClientId(userId, data.clientId);
-    if (existing) return { ...existing, created: false };
+    if (existing) {
+      await resolveCharge(userId, data.chargeId);
+      return { ...existing, created: false };
+    }
   }
   const ctx = await resolveContext(userId, data);
   const rows = buildShares(data, ctx.participants, ctx.direct);
   try {
-    return { ...(await insertExpense()), created: true };
+    const saved = await insertExpense();
+    // Made from an Apple Pay purchase waiting in "To split": it's split now.
+    await resolveCharge(userId, data.chargeId);
+    return { ...saved, created: true };
   } catch (error) {
     // Two sends racing with the same clientId: the loser returns the winner's expense.
     const duplicate = typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002";

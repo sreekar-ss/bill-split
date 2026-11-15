@@ -201,6 +201,8 @@ function ExpenseSheetSession({ onOpenChange, contexts, preset, editing }: Expens
   // Reviewing an expense saved on this device that the server refused (see OfflineSyncProvider).
   const queued = editing ? undefined : preset?.draft;
   const q = queued?.input;
+  // Splitting an Apple Pay purchase from "To split": it starts with the purchase's details.
+  const charge = editing || queued ? undefined : preset?.charge;
   const me = contexts.me;
   const targets = useMemo(() => buildTargets(contexts, editing), [contexts, editing]);
 
@@ -210,12 +212,14 @@ function ExpenseSheetSession({ onOpenChange, contexts, preset, editing }: Expens
 
   // A queued draft's people only apply if its group or friend is still the one selected.
   const queuedTargetKept = Boolean(q && target && (q.groupId ? `g:${q.groupId}` : `f:${q.friendId}`) === target.key);
-  const [amountText, setAmountText] = useState(() => (editing ? centsToInput(editing.amountCents) : q ? centsToInput(q.amountCents) : ""));
-  const [description, setDescription] = useState(editing?.description ?? q?.description ?? "");
+  const [amountText, setAmountText] = useState(() =>
+    editing ? centsToInput(editing.amountCents) : q ? centsToInput(q.amountCents) : charge?.amountCents ? centsToInput(charge.amountCents) : "",
+  );
+  const [description, setDescription] = useState(editing?.description ?? q?.description ?? charge?.description ?? "");
   const [paidById, setPaidById] = useState(() =>
     editing ? editing.paidBy.id : q && queuedTargetKept && participantIds.includes(q.paidById) ? q.paidById : me.id,
   );
-  const [date, setDate] = useState(() => editing?.date ?? q?.date ?? todayInput());
+  const [date, setDate] = useState(() => editing?.date ?? q?.date ?? charge?.date ?? todayInput());
   const [category, setCategory] = useState<ExpenseCategory>(() => {
     const c = editing?.category ?? q?.category;
     return c && isCategory(c) ? c : "general";
@@ -320,6 +324,7 @@ function ExpenseSheetSession({ onOpenChange, contexts, preset, editing }: Expens
       notes: notes.trim() || undefined,
       split: { method: draft.method, entries: split.entries },
       ...(clientId ? { clientId } : {}),
+      ...(charge ? { chargeId: charge.id } : {}),
     };
 
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
@@ -420,6 +425,9 @@ function ExpenseSheetSession({ onOpenChange, contexts, preset, editing }: Expens
   return (
     <Sheet screen open onOpenChange={onOpenChange} title={editing ? "Edit expense" : "Add expense"} description={contextLine} footer={footer}>
       <form id={formId} onSubmit={submit} noValidate className="space-y-4" aria-busy={pending || undefined}>
+        {charge?.note ? (
+          <p className="rounded-[10px] border border-rule bg-paper px-3 py-2 text-body-sm text-ink-muted">{charge.note}</p>
+        ) : null}
         {!editing ? (
           <Field
             label="Split with"

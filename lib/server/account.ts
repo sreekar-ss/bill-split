@@ -34,7 +34,7 @@ export async function logoutEverywhere(userId: string) {
  * part of, friends). Other people appear by name only.
  */
 export async function exportAccountData(userId: string) {
-  const [profile, memberships, expenses, payments, friendships, recurring, devices] = await Promise.all([
+  const [profile, memberships, expenses, payments, friendships, recurring, devices, charges] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
@@ -42,7 +42,7 @@ export async function exportAccountData(userId: string) {
         notifyExpenses: true, notifyPayments: true, notifyReminders: true, weeklyDigest: true,
       },
     }),
-    db.groupMember.findMany({ where: { userId }, select: { role: true, joinedAt: true, group: { select: { id: true, name: true, currency: true } } } }),
+    db.groupMember.findMany({ where: { userId }, select: { role: true, joinedAt: true, tripModeUntil: true, group: { select: { id: true, name: true, currency: true } } } }),
     db.expense.findMany({
       where: { OR: [{ paidById: userId }, { splits: { some: { userId } } }] },
       select: {
@@ -70,6 +70,10 @@ export async function exportAccountData(userId: string) {
       },
     }),
     db.pushSubscription.findMany({ where: { userId }, select: { userAgent: true, createdAt: true, lastSuccessAt: true } }),
+    db.charge.findMany({
+      where: { userId },
+      select: { amountText: true, amountCents: true, currency: true, merchant: true, card: true, createdAt: true, group: { select: { name: true } } },
+    }),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -87,6 +91,7 @@ export async function exportAccountData(userId: string) {
     friends: friendships.map((f) => ({ name: f.user.id === userId ? f.friend.name : f.user.name, since: f.createdAt })),
     recurringExpenses: recurring.map((r) => ({ ...r, group: r.group?.name ?? null })),
     pushDevices: devices,
+    applePayPurchasesToSplit: charges.map((c) => ({ ...c, group: c.group.name })),
   };
 }
 
@@ -130,6 +135,7 @@ export async function deleteAccount(userId: string, input: unknown) {
     await tx.friendship.deleteMany({ where: { OR: [{ userId }, { friendId: userId }] } });
     await tx.passwordResetToken.deleteMany({ where: { userId } });
     await tx.emailToken.deleteMany({ where: { userId } });
+    await tx.charge.deleteMany({ where: { userId } });
     await removeAllPushSubscriptions(userId, tx);
     await tx.user.update({
       where: { id: userId },
@@ -145,6 +151,9 @@ export async function deleteAccount(userId: string, input: unknown) {
         cashTag: null,
         upiId: null,
         emailVerified: false,
+        chargeTokenHash: null,
+        chargeTokenCreatedAt: null,
+        chargeTokenVersion: null,
         sessionVersion: { increment: 1 },
       },
     });

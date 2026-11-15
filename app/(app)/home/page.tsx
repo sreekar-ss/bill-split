@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FeedList, sortByDate } from "@/components/activity/feed";
+import { ToSplit } from "@/components/charges/to-split";
 import { GroupRows } from "@/components/home/group-rows";
 import { SectionLink } from "@/components/home/section-link";
 import { SpendingEntry } from "@/components/home/spending-entry";
@@ -9,6 +10,7 @@ import { BalanceBeam } from "@/components/ui/balance-beam";
 import { PageHeader, Section } from "@/components/ui/page";
 import { requireUser } from "@/lib/auth/session";
 import { getDashboard } from "@/lib/server/activity";
+import { listCharges } from "@/lib/server/charges";
 import { withRecurringFlags } from "@/lib/server/activity-recurring";
 import { listFriends } from "@/lib/server/friends";
 import { getPersonalInsights } from "@/lib/server/insights";
@@ -19,13 +21,17 @@ export const metadata: Metadata = { title: "Home" };
 const GROUP_LIMIT = 4;
 const RECENT_LIMIT = 4;
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ charge?: string | string[] }> }) {
   const user = await requireUser();
-  const [dash, friends, spending] = await Promise.all([
+  const [dash, friends, spending, charges, query] = await Promise.all([
     getDashboard(user.id),
     listFriends(user.id),
     getPersonalInsights(user.id, { months: 6 }),
+    listCharges(user.id),
+    searchParams,
   ]);
+  // Opened from an Apple Pay purchase's notification: its form opens straight away.
+  const openCharge = typeof query.charge === "string" ? query.charge : undefined;
 
   if (dash.groups.length === 0 && friends.length === 0) {
     return (
@@ -55,6 +61,7 @@ export default async function HomePage() {
   return (
     <div className="max-w-[720px]">
       <PageHeader title="Home" />
+      <ToSplit charges={charges} openId={openCharge} />
       <SummaryPanel totals={dash.totals} currency={dash.currency} />
 
       <Section title="People" className="mt-8" action={friends.length > 0 ? <SectionLink href="/friends">All friends</SectionLink> : undefined}>

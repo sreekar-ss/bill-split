@@ -53,6 +53,17 @@ Resend's free plan allows 3,000 emails a month and 100 a day, so email is kept f
 - **Offline saves:** expenses added while offline are queued and saved when the connection returns.
 - **Group archive & emoji:** archive a group once everyone is settled (hidden from lists and read-only until unarchived), and give each group an emoji.
 
+## Apple Pay on trips (2026-11-15)
+An iPhone Shortcuts automation (trigger: **Transaction**) runs after each Apple Pay payment and POSTs `{ amount, merchant, card }` to `/api/charges` with a personal token (`Authorization: Bearer bs_…`, made in Account → Apple Pay on trips; only its hash is stored, and logout-everywhere or a password change cuts it off).
+
+| Piece | Behaviour |
+|---|---|
+| Trip mode | Per person, per group, with an end date (up to 90 days), one group at a time. Ends by itself, when the group is archived, or when the person leaves. |
+| Receiving | Trip mode off → the purchase is dropped without storing anything. On → kept as a `Charge`, and a push "Split €42.10 at Café Lisboa?" opens Home with the form filled in. Limited to 60 an hour per person; bad tokens limited per IP. |
+| To split | Listed at the top of Home. Split opens Add expense (group, amount, merchant, date); saving deletes the charge (`chargeId` on the expense input, also through the offline queue). Dismiss deletes it. Unsplit ones are deleted after 14 days by the daily job. |
+| Amounts | Read from Wallet's formatting ("$42.10", "42,10 €", "1.234,56 €", "EUR 42.10"). A purchase in another currency than the group's (or unreadable) opens the form without an amount and says why, until Milestone C. |
+| Shortcut link | `APPLE_PAY_SHORTCUT_URL` (an `https://www.icloud.com/shortcuts/…` link) shows an "Add the BillSplit shortcut" button; without it, Account shows how to build the shortcut by hand. |
+
 ## Milestone C — travel-ready (ON HOLD — the owner will ask when it's needed)
 | Feature | Scope |
 |---|---|

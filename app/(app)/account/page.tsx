@@ -6,6 +6,7 @@ import { EmailStatus } from "@/components/account/email-status";
 import { LogoutButton } from "@/components/account/logout-button";
 import { LogoutEverywhereButton } from "@/components/account/logout-everywhere";
 import { NotificationSettings } from "@/components/account/notification-settings";
+import { ApplePaySettings } from "@/components/charges/apple-pay-settings";
 import { PasswordForm } from "@/components/account/password-form";
 import { PaymentHandlesForm } from "@/components/account/payment-handles-form";
 import { ProfileForm } from "@/components/account/profile-form";
@@ -17,6 +18,8 @@ import { PushSettings } from "@/components/pwa/push-settings";
 import { pushPublicKey } from "@/lib/server/push";
 import { PageHeader, Section } from "@/components/ui/page";
 import { requireUser } from "@/lib/auth/session";
+import { appUrl } from "@/lib/server/app-url";
+import { getChargeConnection } from "@/lib/server/charges";
 import { getNotificationPrefs } from "@/lib/server/notifications";
 import { getProfile } from "@/lib/server/users";
 
@@ -24,8 +27,10 @@ export const metadata: Metadata = { title: "Account" };
 
 export default async function AccountPage() {
   const user = await requireUser();
-  const [profile, prefs] = await Promise.all([getProfile(user.id), getNotificationPrefs(user.id)]);
+  const [profile, prefs, applePay] = await Promise.all([getProfile(user.id), getNotificationPrefs(user.id), getChargeConnection(user.id)]);
   const pushKey = pushPublicKey();
+  // The shared iCloud link to the shortcut, once one is published (otherwise the steps say how to make it).
+  const shortcutUrl = process.env.APPLE_PAY_SHORTCUT_URL?.trim();
 
   return (
     <div className="max-w-[720px]">
@@ -75,6 +80,16 @@ export default async function AccountPage() {
               notifyReminders: prefs.notifyReminders,
               weeklyDigest: prefs.weeklyDigest,
             }}
+          />
+        </Section>
+
+        {/* id: linked from the group page's trip mode. */}
+        <Section id="apple-pay" title="Apple Pay on trips" className="scroll-mt-6">
+          <ApplePaySettings
+            connected={applePay.connected}
+            since={applePay.since?.toISOString() ?? null}
+            shortcutUrl={shortcutUrl && /^https:\/\/www\.icloud\.com\/shortcuts\//.test(shortcutUrl) ? shortcutUrl : null}
+            endpoint={`${appUrl()}/api/charges`}
           />
         </Section>
 

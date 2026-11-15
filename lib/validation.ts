@@ -112,6 +112,8 @@ export const expenseSchema = z
   .object({
     /** Client-generated UUID for queued/offline saves (idempotency); ignored on update. */
     clientId: z.string().uuid().optional(),
+    /** The Apple Pay purchase ("To split") this expense was made from; it's cleared once saved. Ignored on update. */
+    chargeId: id.optional(),
     groupId: id.optional(),
     friendId: id.optional(),
     description: z.string().trim().min(1, "Describe the expense.").max(100, "Keep the description under 100 characters."),

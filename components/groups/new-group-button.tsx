@@ -9,8 +9,10 @@ import { useFocusFirstError } from "@/components/auth/use-focus-first-error";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
+import { useMyFriends } from "@/components/shell/friends-context";
 import { SUPPORTED_CURRENCIES } from "@/lib/domain/money";
 import { runAction } from "@/lib/client/run-action";
+import { PeoplePicker } from "./people-picker";
 
 /** "New group" button + the sheet that creates one, then opens it. */
 export function NewGroupButton({ defaultCurrency, variant = "secondary" }: { defaultCurrency: string; variant?: "primary" | "secondary" }) {
@@ -60,6 +62,8 @@ function NewGroupForm({
   const router = useRouter();
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState(defaultCurrency);
+  const friends = useMyFriends();
+  const [people, setPeople] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -77,10 +81,10 @@ function NewGroupForm({
     setErrors({});
     onPendingChange(true);
     startTransition(async () => {
-      const res = await runAction(() => createGroupAction({ name: name.trim(), currency }));
+      const res = await runAction(() => createGroupAction({ name: name.trim(), currency }, people));
       onPendingChange(false);
       if (res.ok) {
-        toast.success("Group created");
+        toast.success("Group created", people.length ? { description: `With ${people.length === 1 ? "1 friend" : `${people.length} friends`}.` } : undefined);
         onDone();
         router.push(`/groups/${res.data.id}`);
       } else {
@@ -119,6 +123,13 @@ function NewGroupForm({
           </Select>
         )}
       </Field>
+      {friends.length > 0 ? (
+        <fieldset>
+          <legend className="text-body-sm font-semibold">Who&apos;s in it?</legend>
+          <p className="mb-1 text-meta text-ink-muted">Optional. Pick friends now, or add people by email or link later.</p>
+          <PeoplePicker people={friends} selected={people} onChange={setPeople} label="Your friends" />
+        </fieldset>
+      ) : null}
     </form>
   );
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { computeNets, simplifyDebts, stakeInExpense } from "@/lib/domain/ledger";
-import { groupSchema } from "@/lib/validation";
+import { groupSchema, pickedIdsSchema } from "@/lib/validation";
 import { db } from "./db";
 import { AppError, forbidden, notFound } from "./errors";
 import { sendClaimInvite } from "./email-tokens";
@@ -57,18 +57,72 @@ export async function listGroups(userId: string) {
     .sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());
 }
 
-export async function createGroup(userId: string, input: unknown) {
+/**
+ * Create a group with the creator as its admin. `memberIds`: friends to put in it straight away
+ * (picked from the friends list, so no emails are typed or sent).
+ */
+export async function createGroup(userId: string, input: unknown, memberIds: unknown = []) {
   const data = parse(groupSchema, input);
+  const friends = await pickedFriends(userId, memberIds, true);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultCurrency: true } });
   return db.group.create({
     data: {
       name: data.name,
       currency: data.currency ?? user.defaultCurrency,
       createdById: userId,
-      members: { create: { userId, role: "admin" } },
+      members: { create: [{ userId, role: "admin" }, ...friends.map((f) => ({ userId: f.id }))] },
     },
     select: { id: true, name: true, currency: true },
   });
+}
+
+/** At most this many people added in one go (a picker selection). */
+export const MAX_PICKED = 50;
+
+/**
+ * The people `userId` picked from their friends list. Only their own (accepted) friends with an
+ * account that wasn't deleted: ids alone can't add strangers to a group.
+ */
+async function pickedFriends(userId: string, ids: unknown, allowEmpty = false) {
+  const list = parse(pickedIdsSchema(allowEmpty), ids ?? []);
+  const unique = [...new Set(list)].filter((id) => id !== userId);
+  if (unique.length === 0) return [];
+  const friendships = await db.friendship.findMany({
+    where: {
+      status: "accepted",
+      OR: [
+        { userId, friendId: { in: unique } },
+        { friendId: userId, userId: { in: unique } },
+      ],
+    },
+    select: { user: { select: userSummary }, friend: { select: userSummary } },
+  });
+  const found = new Map<string, { id: string; name: string; email: string; status: string }>();
+  for (const f of friendships) {
+    const other = f.user.id === userId ? f.friend : f.user;
+    if (other.status !== "deleted") found.set(other.id, other);
+  }
+  if (found.size !== unique.length) throw new AppError("Some of those people aren't in your friends list any more. Refresh and try again.", "NOT_FOUND");
+  return unique.map((id) => found.get(id)!);
+}
+
+/**
+ * Add people from your friends list to a group (any member, while it isn't archived). People
+ * already in it are skipped. No email is sent: they're your friends, so they already know BillSplit.
+ */
+export async function addFriendsToGroup(userId: string, groupId: string, ids: unknown) {
+  await assertGroupMember(groupId, userId);
+  await assertNotArchived(groupId);
+  const friends = await pickedFriends(userId, ids);
+  const existing = new Set(
+    (await db.groupMember.findMany({ where: { groupId, userId: { in: friends.map((f) => f.id) } }, select: { userId: true } })).map((m) => m.userId),
+  );
+  const toAdd = friends.filter((f) => !existing.has(f.id));
+  if (toAdd.length) {
+    await db.groupMember.createMany({ data: toAdd.map((f) => ({ groupId, userId: f.id })), skipDuplicates: true });
+    await db.group.update({ where: { id: groupId }, data: { updatedAt: new Date() } });
+  }
+  return { added: toAdd.map((f) => ({ id: f.id, name: f.name, status: f.status })), alreadyIn: friends.length - toAdd.length };
 }
 
 export async function getGroup(userId: string, groupId: string) {

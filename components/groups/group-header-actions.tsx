@@ -38,6 +38,7 @@ export function GroupHeaderActions({ group, meId }: { group: GroupSettingsData; 
         onOpenChange={setAdding}
         groupId={group.id}
         groupName={group.name}
+        memberIds={group.members.map((m) => m.id)}
         onInviteWithLink={() => {
           setAdding(false);
           setInviting(true);

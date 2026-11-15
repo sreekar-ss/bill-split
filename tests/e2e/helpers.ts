@@ -132,6 +132,10 @@ export async function createGroup(page: Page, name: string, currency?: string): 
 export async function addMember(page: Page, email: string) {
   await page.getByRole("button", { name: "Add member" }).first().click();
   const sheet = dialog(page, "Add member");
+  await expect(sheet).toBeVisible();
+  // With friends to pick from, the sheet opens on that list: switch to typing an email.
+  const byEmail = sheet.getByRole("button", { name: "Add by email" });
+  if (await byEmail.isVisible()) await byEmail.click();
   await sheet.getByLabel("Email").fill(email);
   await sheet.getByRole("button", { name: "Add member" }).click();
   await expectToast(page, "Member added");

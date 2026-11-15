@@ -13,6 +13,7 @@ import { NotificationPrompt } from "@/components/pwa/notification-prompt";
 import { OfflineIndicator } from "@/components/pwa/offline-indicator";
 import { OfflineSyncProvider } from "@/components/pwa/offline-sync";
 import { AddExpenseContext, type AddExpensePreset } from "./add-expense-context";
+import { FriendsContext, type FriendPick } from "./friends-context";
 import { LinkPending, NavProgress } from "./nav-progress";
 
 const NAV = [
@@ -31,6 +32,10 @@ export function AppShell({ contexts, pushKey = null, children }: { contexts: Exp
   const openAddExpense = useCallback((preset?: AddExpensePreset) => setSheet({ open: true, preset }), []);
   const openEditExpense = useCallback((editing: ExpenseDetail) => setSheet({ open: true, editing }), []);
   const api = useMemo(() => ({ openAddExpense, openEditExpense, canAddExpense }), [openAddExpense, openEditExpense, canAddExpense]);
+  const friends = useMemo<FriendPick[]>(
+    () => contexts.friends.filter((f) => f.status !== "deleted").map((f) => ({ id: f.id, name: f.name, email: f.email, status: f.status as FriendPick["status"] })),
+    [contexts.friends],
+  );
 
   // Preset the sheet from the page we're on (group or friend page).
   // An archived group isn't in contexts.groups (it's read-only), so its page offers no Add expense.
@@ -73,6 +78,7 @@ export function AppShell({ contexts, pushKey = null, children }: { contexts: Exp
 
   return (
     <AddExpenseContext.Provider value={api}>
+      <FriendsContext.Provider value={friends}>
       <OfflineSyncProvider userId={contexts.me.id}>
       <InstallAppProvider engaged={canAddExpense}>
       <NavProgress />
@@ -173,6 +179,7 @@ export function AppShell({ contexts, pushKey = null, children }: { contexts: Exp
         <NotificationPrompt publicKey={pushKey} engaged={canAddExpense} />
       </InstallAppProvider>
       </OfflineSyncProvider>
+      </FriendsContext.Provider>
     </AddExpenseContext.Provider>
   );
 }

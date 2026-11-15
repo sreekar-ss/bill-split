@@ -105,6 +105,13 @@ export const groupSchema = z.object({
   icon: emoji.optional(),
 });
 
+/** People picked from your friends list (adding to a group, or creating one with them). */
+export const pickedIdsSchema = (allowEmpty = false) =>
+  z
+    .array(id)
+    .min(allowEmpty ? 0 : 1, "Choose at least one person.")
+    .max(50, "Add up to 50 people at a time.");
+
 /** Longest comment on an expense (the server's limit and the composer's counter). */
 export const COMMENT_MAX = 500;
 

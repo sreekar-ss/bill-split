@@ -64,6 +64,9 @@ An iPhone Shortcuts automation (trigger: **Transaction**) runs after each Apple 
 | Amounts | Read from Wallet's formatting ("$42.10", "42,10 €", "1.234,56 €", "EUR 42.10"). A purchase in another currency than the group's (or unreadable) opens the form without an amount and says why, until Milestone C. |
 | Shortcut link | `APPLE_PAY_SHORTCUT_URL` (an `https://www.icloud.com/shortcuts/…` link) shows an "Add the BillSplit shortcut" button; without it, Account shows how to build the shortcut by hand. |
 
+## Adding people you know (2026-11-15)
+Add member, New group and group settings list your friends (everyone you've shared a group with, or added) to tick, instead of typing their email again. Server side, picked ids must be your own accepted friends with an account that wasn't deleted; people already in the group are skipped; no email is sent. Adding someone new still goes by email or the group's invite link. Next, if wanted: a personal friend link and QR code for first-time friends.
+
 ## Milestone C — travel-ready (ON HOLD — the owner will ask when it's needed)
 | Feature | Scope |
 |---|---|

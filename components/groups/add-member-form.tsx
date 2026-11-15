@@ -1,14 +1,17 @@
 "use client";
 
-import { Link2, UserPlus } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { Link2, Mail, UserPlus, Users } from "lucide-react";
+import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { addMemberAction } from "@/app/actions/groups";
+import { addFriendsToGroupAction, addMemberAction } from "@/app/actions/groups";
+import { useMyFriends, type FriendPick } from "@/components/shell/friends-context";
 import { useFocusFirstError } from "@/components/auth/use-focus-first-error";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { runAction } from "@/lib/client/run-action";
+import { listNames } from "./format";
+import { PeoplePicker } from "./people-picker";
 
 /**
  * Email -> addMemberAction. When the email has no account yet, the service asks for a name
@@ -130,23 +133,164 @@ export function AddMemberForm({ groupId, onAdded, autoFocus }: { groupId: string
 export const INVITED_DESCRIPTION = "We emailed them an invite. You can split expenses with them now.";
 export const NAME_HINT = "Everyone sees this name until they join.";
 
+/**
+ * Adds the ticked friends to the group. Controlled (`selected`), so a sheet can put the submit
+ * button in its footer (`<Button form={formId}>`); `inlineSubmit` renders it under the list instead.
+ */
+export function PickFriendsForm({
+  formId,
+  groupId,
+  candidates,
+  selected,
+  onSelectedChange,
+  onAdded,
+  inlineSubmit = false,
+}: {
+  formId: string;
+  groupId: string;
+  candidates: FriendPick[];
+  selected: string[];
+  onSelectedChange: (ids: string[]) => void;
+  onAdded?: () => void;
+  inlineSubmit?: boolean;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (selected.length === 0) return setError("Choose at least one person.");
+    setError(null);
+    startTransition(async () => {
+      const res = await runAction(() => addFriendsToGroupAction(groupId, selected));
+      if (!res.ok) return setError(res.error);
+      const names = res.data.added.map((p) => p.name);
+      toast.success(names.length === 1 ? "Member added" : `${names.length} members added`, {
+        description: names.length ? `${listNames(names)} ${names.length === 1 ? "is" : "are"} in the group now.` : "They were already in the group.",
+      });
+      onSelectedChange([]);
+      onAdded?.();
+    });
+  }
+
+  return (
+    <form id={formId} onSubmit={submit} noValidate aria-busy={pending || undefined}>
+      <FormError message={error} />
+      <PeoplePicker
+        people={candidates}
+        selected={selected}
+        onChange={(ids) => {
+          setError(null);
+          onSelectedChange(ids);
+        }}
+        label="Your friends"
+      />
+      {inlineSubmit ? (
+        <Button type="submit" className="mt-4 w-full sm:w-auto" disabled={pending || selected.length === 0}>
+          <UserPlus aria-hidden />
+          {pending ? "Adding…" : addLabel(selected.length)}
+        </Button>
+      ) : null}
+    </form>
+  );
+}
+
+export const addLabel = (n: number) => (n === 0 ? "Add people" : n === 1 ? "Add 1 person" : `Add ${n} people`);
+
+/** Friends who aren't in the group yet. */
+export function useCandidates(memberIds: string[]) {
+  const friends = useMyFriends();
+  return useMemo(() => {
+    const inGroup = new Set(memberIds);
+    return friends.filter((f) => !inGroup.has(f.id));
+  }, [friends, memberIds]);
+}
+
 export function AddMemberSheet({
   open,
   onOpenChange,
   groupId,
   groupName,
+  memberIds = [],
   onInviteWithLink,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   groupId: string;
   groupName: string;
+  /** Who's in the group already (they're left out of the friends list). */
+  memberIds?: string[];
   /** When given, offers the invite link as an alternative to typing an email. */
   onInviteWithLink?: () => void;
 }) {
+  if (!open) return null;
+  return <AddMemberSession onOpenChange={onOpenChange} groupId={groupId} groupName={groupName} memberIds={memberIds} onInviteWithLink={onInviteWithLink} />;
+}
+
+/** Opens on your friends list when you have friends to add; "Someone new?" switches to email. */
+function AddMemberSession({
+  onOpenChange,
+  groupId,
+  groupName,
+  memberIds,
+  onInviteWithLink,
+}: {
+  onOpenChange: (open: boolean) => void;
+  groupId: string;
+  groupName: string;
+  memberIds: string[];
+  onInviteWithLink?: () => void;
+}) {
+  const formId = useId();
+  const candidates = useCandidates(memberIds);
+  const [byEmail, setByEmail] = useState(candidates.length === 0);
+  const [selected, setSelected] = useState<string[]>([]);
+  const picking = !byEmail && candidates.length > 0;
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Add member" description={`Add someone to ${groupName} by email.`}>
-      <AddMemberForm groupId={groupId} autoFocus onAdded={() => onOpenChange(false)} />
+    <Sheet
+      open
+      onOpenChange={onOpenChange}
+      title="Add member"
+      description={picking ? `Pick friends to add to ${groupName}.` : `Add someone to ${groupName} by email.`}
+      footer={
+        picking ? (
+          <Button type="submit" form={formId} size="lg" className="w-full" disabled={selected.length === 0}>
+            <UserPlus aria-hidden />
+            {addLabel(selected.length)}
+          </Button>
+        ) : undefined
+      }
+    >
+      {picking ? (
+        <>
+          <PickFriendsForm
+            formId={formId}
+            groupId={groupId}
+            candidates={candidates}
+            selected={selected}
+            onSelectedChange={setSelected}
+            onAdded={() => onOpenChange(false)}
+          />
+          <div className="mt-5">
+            <p className="text-body-sm text-ink-muted">Someone who isn&apos;t in your friends yet?</p>
+            <Button variant="secondary" className="mt-3 w-full sm:w-auto" onClick={() => setByEmail(true)}>
+              <Mail aria-hidden />
+              Add by email
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <AddMemberForm groupId={groupId} autoFocus onAdded={() => onOpenChange(false)} />
+          {candidates.length > 0 ? (
+            <Button variant="ghost" className="-ml-2 mt-3 px-2" onClick={() => setByEmail(false)}>
+              <Users aria-hidden />
+              Pick from your friends
+            </Button>
+          ) : null}
+        </>
+      )}
       {onInviteWithLink ? (
         <div className="mt-6 border-t border-rule pt-5">
           <p className="text-body-sm text-ink-muted">Sharing in a group chat? Send a link anyone can join with.</p>

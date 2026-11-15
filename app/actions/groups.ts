@@ -1,11 +1,11 @@
 "use server";
 
-import { addMemberByEmail, archiveGroup, createGroup, deleteGroup, removeMember, unarchiveGroup, updateGroup } from "@/lib/server/groups";
+import { addFriendsToGroup, addMemberByEmail, archiveGroup, createGroup, deleteGroup, removeMember, unarchiveGroup, updateGroup } from "@/lib/server/groups";
 import { authed } from "./run";
 
-export async function createGroupAction(input: { name: string; currency?: string }) {
+export async function createGroupAction(input: { name: string; currency?: string }, memberIds: string[] = []) {
   return authed(async (user) => {
-    const g = await createGroup(user.id, input);
+    const g = await createGroup(user.id, input, memberIds);
     return { id: g.id };
   });
 }
@@ -25,6 +25,11 @@ export async function addMemberAction(groupId: string, input: { email: string; n
     const added = await addMemberByEmail(user.id, groupId, input);
     return { id: added.id, name: added.name, invited: added.invited };
   });
+}
+
+/** Add people from your friends list to a group. */
+export async function addFriendsToGroupAction(groupId: string, userIds: string[]) {
+  return authed((user) => addFriendsToGroup(user.id, groupId, userIds));
 }
 
 export async function removeMemberAction(groupId: string, memberId: string) {

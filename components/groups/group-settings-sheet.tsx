@@ -2,7 +2,7 @@
 
 import { Archive, ArchiveRestore, Download, LogOut, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { archiveGroupAction, deleteGroupAction, removeMemberAction, updateGroupAction } from "@/app/actions/groups";
 import { useFocusFirstError } from "@/components/auth/use-focus-first-error";
@@ -15,7 +15,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { formatMoney, SUPPORTED_CURRENCIES } from "@/lib/domain/money";
 import { cn } from "@/lib/utils/cn";
 import { displayName, isInvited, type PersonStatus } from "@/lib/utils/person";
-import { AddMemberForm } from "./add-member-form";
+import { AddMemberForm, PickFriendsForm, useCandidates } from "./add-member-form";
 import { useUnarchive } from "./archive-controls";
 import { EmojiPicker } from "./emoji-picker";
 import { avatarName } from "./format";
@@ -288,9 +288,7 @@ function MembersSection({
         {group.archived ? (
           <p className="mt-4 text-body-sm text-ink-muted">Members can&apos;t be added or removed while the group is archived.</p>
         ) : (
-          <div className="mt-5">
-            <AddMemberForm groupId={group.id} />
-          </div>
+          <AddMembersInline groupId={group.id} memberIds={group.members.map((m) => m.id)} />
         )}
       </section>
 
@@ -387,5 +385,26 @@ function MembersSection({
         tone={confirm?.kind === "archive" ? "neutral" : "danger"}
       />
     </>
+  );
+}
+
+/** Members section: tick friends to add, or add someone new by email. */
+function AddMembersInline({ groupId, memberIds }: { groupId: string; memberIds: string[] }) {
+  const formId = useId();
+  const candidates = useCandidates(memberIds);
+  const [selected, setSelected] = useState<string[]>([]);
+  return (
+    <div className="mt-5 space-y-5">
+      {candidates.length > 0 ? (
+        <div>
+          <p className="mb-1 text-body-sm font-semibold">Add from your friends</p>
+          <PickFriendsForm formId={formId} groupId={groupId} candidates={candidates} selected={selected} onSelectedChange={setSelected} inlineSubmit />
+        </div>
+      ) : null}
+      <div>
+        {candidates.length > 0 ? <p className="mb-2 text-body-sm font-semibold">Or add someone new by email</p> : null}
+        <AddMemberForm groupId={groupId} />
+      </div>
+    </div>
   );
 }

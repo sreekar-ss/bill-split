@@ -227,6 +227,18 @@ export function AddMemberSheet({
   return <AddMemberSession onOpenChange={onOpenChange} groupId={groupId} groupName={groupName} memberIds={memberIds} onInviteWithLink={onInviteWithLink} />;
 }
 
+/**
+ * Where focus lands when the sheet opens on the friends list. With a keyboard: the search field,
+ * ready to type. On touch screens: the sheet itself, so the keyboard doesn't pop up over the
+ * list (the point there is to tap people without typing).
+ */
+function keepKeyboardDown(event: Event) {
+  const sheet = event.currentTarget as HTMLElement | null;
+  event.preventDefault();
+  if (window.matchMedia("(pointer: coarse)").matches) sheet?.focus();
+  else sheet?.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+}
+
 /** Opens on your friends list when you have friends to add; "Someone new?" switches to email. */
 function AddMemberSession({
   onOpenChange,
@@ -252,6 +264,7 @@ function AddMemberSession({
       open
       onOpenChange={onOpenChange}
       title="Add member"
+      onOpenAutoFocus={picking ? keepKeyboardDown : undefined}
       description={picking ? `Pick friends to add to ${groupName}.` : `Add someone to ${groupName} by email.`}
       footer={
         picking ? (

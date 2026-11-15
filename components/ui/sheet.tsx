@@ -22,6 +22,7 @@ export function Sheet({
   footer,
   className,
   screen = false,
+  onOpenAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -31,6 +32,8 @@ export function Sheet({
   footer?: React.ReactNode;
   className?: string;
   screen?: boolean;
+  /** Radix's hook for where focus goes on open (preventDefault to keep it off the first field). */
+  onOpenAutoFocus?: (event: Event) => void;
 }) {
   const onCloseAutoFocus = useReturnFocus(open);
   return (
@@ -39,6 +42,7 @@ export function Sheet({
         <Dialog.Overlay className={cn("animate-fade fixed inset-0 z-50 bg-[#0b1430]/45", screen && "max-md:hidden")} />
         <Dialog.Content
           onCloseAutoFocus={onCloseAutoFocus}
+          onOpenAutoFocus={onOpenAutoFocus}
           className={cn(
             "fixed z-50 flex flex-col bg-surface text-ink",
             screen ? "max-md:animate-screen max-md:inset-0 max-md:h-dvh" : "animate-sheet inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[20px] shadow-lift",

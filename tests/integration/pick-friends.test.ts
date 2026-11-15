@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/lib/server/db";
 import { addFriendByEmail } from "@/lib/server/friends";
-import { addFriendsToGroup, archiveGroup, createGroup, getGroup } from "@/lib/server/groups";
+import { createExpense } from "@/lib/server/expenses";
+import { addFriendsToGroup, archiveGroup, createGroup, getExpenseContexts, getGroup } from "@/lib/server/groups";
 import { registerUser } from "@/lib/server/users";
 
 let n = 0;
@@ -37,5 +38,21 @@ describe("adding people from your friends list", () => {
     await expect(addFriendsToGroup(ana.id, g2.id, [chloe.id])).rejects.toMatchObject({ code: "NOT_FOUND" });
     await archiveGroup(ana.id, g2.id);
     await expect(addFriendsToGroup(ana.id, g2.id, [ben.id])).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("knows who you split with most recently, for the picker's order", async () => {
+    const [ana, ben, chloe, dev] = await Promise.all([user("Ana"), user("Ben"), user("Chloe"), user("Dev")]);
+    for (const f of [ben, chloe, dev]) await addFriendByEmail(ana.id, { email: f.email });
+    const g = await createGroup(ana.id, { name: "Flat" }, [ben.id, chloe.id]);
+    const split = (who: string[]) => ({ method: "equal" as const, entries: who.map((userId) => ({ userId })) });
+    await createExpense(ana.id, { groupId: g.id, description: "Rent", amountCents: 900, paidById: ana.id, date: "2026-11-01", split: split([ana.id, ben.id]) });
+    await new Promise((r) => setTimeout(r, 20));
+    await createExpense(ana.id, { groupId: g.id, description: "Power", amountCents: 300, paidById: chloe.id, date: "2026-11-02", split: split([ana.id, chloe.id]) });
+
+    const { friends } = await getExpenseContexts(ana.id);
+    const at = Object.fromEntries(friends.map((f) => [f.name, f.lastSharedAt]));
+    expect(at.Chloe > at.Ben).toBe(true);
+    // Never split with Dev: when they became friends.
+    expect(at.Dev).toEqual(expect.any(String));
   });
 });

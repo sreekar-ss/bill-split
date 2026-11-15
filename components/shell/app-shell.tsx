@@ -33,7 +33,7 @@ export function AppShell({ contexts, pushKey = null, children }: { contexts: Exp
   const openEditExpense = useCallback((editing: ExpenseDetail) => setSheet({ open: true, editing }), []);
   const api = useMemo(() => ({ openAddExpense, openEditExpense, canAddExpense }), [openAddExpense, openEditExpense, canAddExpense]);
   const friends = useMemo<FriendPick[]>(
-    () => contexts.friends.filter((f) => f.status !== "deleted").map((f) => ({ id: f.id, name: f.name, email: f.email, status: f.status as FriendPick["status"] })),
+    () => contexts.friends.filter((f) => f.status !== "deleted").map((f) => ({ id: f.id, name: f.name, email: f.email, status: f.status as FriendPick["status"], lastSharedAt: f.lastSharedAt })),
     [contexts.friends],
   );
 

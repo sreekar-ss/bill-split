@@ -357,6 +357,18 @@ export async function deleteGroup(userId: string, groupId: string) {
   await db.group.delete({ where: { id: groupId } });
 }
 
+/** For each person the user has shared an expense with: when the latest one was recorded. */
+async function lastSharedWith(userId: string): Promise<Map<string, Date>> {
+  const rows = await db.$queryRaw<{ id: string; at: Date }[]>`
+    SELECT other."userId" AS id, MAX(e."createdAt") AS at
+    FROM "ExpenseSplit" mine
+    JOIN "ExpenseSplit" other ON other."expenseId" = mine."expenseId" AND other."userId" <> mine."userId"
+    JOIN "Expense" e ON e."id" = mine."expenseId"
+    WHERE mine."userId" = ${userId}
+    GROUP BY other."userId"`;
+  return new Map(rows.map((r) => [r.id, new Date(r.at)]));
+}
+
 /** Everywhere the user can add an expense: their groups (with members) and their friends. */
 export async function getExpenseContexts(userId: string) {
   const [memberships, friendships, me] = await Promise.all([
@@ -377,12 +389,18 @@ export async function getExpenseContexts(userId: string) {
     }),
     db.friendship.findMany({
       where: { status: "accepted", OR: [{ userId }, { friendId: userId }] },
-      select: { user: { select: userSummary }, friend: { select: userSummary } },
+      select: { user: { select: userSummary }, friend: { select: userSummary }, acceptedAt: true, createdAt: true },
     }),
     db.user.findUniqueOrThrow({ where: { id: userId }, select: { ...userSummary, defaultCurrency: true } }),
   ]);
+  const lastShared = await lastSharedWith(userId);
   const friends = friendships
-    .map((f) => (f.user.id === userId ? f.friend : f.user))
+    .map((f) => {
+      const person = f.user.id === userId ? f.friend : f.user;
+      // When you last split something with them, or else when you became friends.
+      const at = lastShared.get(person.id) ?? f.acceptedAt ?? f.createdAt;
+      return { ...person, lastSharedAt: at.toISOString() };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
   return {
     me: { id: me.id, name: me.name, email: me.email },

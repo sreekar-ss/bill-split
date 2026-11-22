@@ -111,22 +111,33 @@ function TokenPanel({ token }: { token: string }) {
   );
 }
 
+/** The shared shortcut (APPLE_PAY_SHORTCUT_URL) is published under this name; a hand-built one gets the other. */
+const SHARED_SHORTCUT_NAME = "Log BillSplit Charges";
+const HAND_BUILT_SHORTCUT_NAME = "BillSplit: add charge";
+
 function SetupSteps({ shortcutUrl, endpoint, open }: { shortcutUrl: string | null; endpoint: string; open: boolean }) {
+  const name = shortcutUrl ? SHARED_SHORTCUT_NAME : HAND_BUILT_SHORTCUT_NAME;
   return (
     <details open={open} className="group rounded-[10px] border border-rule bg-surface px-3 py-2">
       <summary className="flex min-h-11 cursor-pointer items-center text-body-sm font-semibold text-ink">How to set up your iPhone</summary>
       <ol className="mb-2 mt-1 list-decimal space-y-3 pl-5 text-body-sm text-ink">
         {shortcutUrl ? (
-          <li>
-            <a href={shortcutUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm", className: "h-11" })}>
-              <ExternalLink aria-hidden />
-              Add the BillSplit shortcut
-            </a>
-            <p className="mt-1 text-ink-muted">On your iPhone, tap Add Shortcut, and paste your token when it asks.</p>
-          </li>
+          <>
+            <li>
+              <a href={shortcutUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm", className: "h-11" })}>
+                <ExternalLink aria-hidden />
+                Add the BillSplit shortcut
+              </a>
+              <p className="mt-1 text-ink-muted">On your iPhone, tap Add Shortcut.</p>
+            </li>
+            <li>
+              In the Shortcuts app, tap <span className="font-semibold">{name}</span> once and paste your token. It keeps it on your
+              phone. Made a new token? Tap it again and paste the new one.
+            </li>
+          </>
         ) : (
           <li>
-            In the Shortcuts app, make a new shortcut named <span className="font-semibold">BillSplit: add charge</span> with one action,{" "}
+            In the Shortcuts app, make a new shortcut named <span className="font-semibold">{name}</span> with one action,{" "}
             <span className="font-semibold">Get Contents of URL</span>:
             <ul className="mt-1 list-disc space-y-1 pl-5 text-ink-muted">
               <li>
@@ -151,7 +162,7 @@ function SetupSteps({ shortcutUrl, endpoint, open }: { shortcutUrl: string | nul
         </li>
         <li>
           Tap <span className="font-semibold">New Blank Automation</span>, add <span className="font-semibold">Run Shortcut</span>, choose
-          BillSplit: add charge, and set its input to <span className="font-semibold">Shortcut Input</span>.
+          <span className="font-semibold">{name}</span>, and set its input to <span className="font-semibold">Shortcut Input</span>.
         </li>
         <li>When you travel, open the group and turn on trip mode. Push notifications need to be on for the prompts.</li>
       </ol>
